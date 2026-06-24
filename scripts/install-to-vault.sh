@@ -44,4 +44,4 @@ if [ ! -f "$VAULT_PATH/Museum Desk/Mood Log.md" ]; then
   printf '# Mood Log\n\n' > "$VAULT_PATH/Museum Desk/Mood Log.md"
 fi
 
-echo "Museum Desk 1.0.0 installed to: $VAULT_PATH"
+echo "Museum Desk 1.0.1 installed to: $VAULT_PATH"

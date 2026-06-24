@@ -8,7 +8,9 @@
   "heroImage": "Museum Desk/Assets/hero-rain-paris.jpg",
   "studyImage": "Museum Desk/Assets/study-rain-street.jpg",
   "focusImage": "Museum Desk/Assets/focus-vatican-dusk.jpg",
-  "cardImages": {},
+  "cardImages": {
+    "healthTabs": "Museum Desk/Assets/study-rain-street.jpg"
+  },
   "heroTitle": "深度思考，刻意练习",
   "studyTitle": "坚持记录，持续成长",
   "focusTitle": "今日专注时长",

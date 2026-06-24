@@ -2,14 +2,16 @@
 
 Museum Desk is an Obsidian plugin/theme hybrid that turns the app into a dark museum-style command desk for study, writing, notes, tasks, mood tracking, and health habits.
 
-Version: `1.0.0`
+Version: `1.0.1`
 
 ## What You Get
 
 - A real interactive Obsidian home view, not a fake dashboard note
+- A separate interactive health tracking dashboard opened beside the home dashboard
 - A full dark visual theme across the app
 - Built-in support for `Tasks` and visual compatibility with `Calendar`
 - Three default hero background images included
+- Replaceable background images for the home hero cards and health dashboard cards
 - A starter vault layout for:
   - `学习记录`
   - `学习记录/英语学习`
@@ -100,6 +102,12 @@ It also copies the dashboard page templates into:
 npm run check
 npm run build
 ```
+
+## Agent Handoff
+
+Future maintainers should read:
+
+`docs/AGENT_HANDOFF.md`
 
 ## Compatibility
 

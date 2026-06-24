@@ -1055,6 +1055,15 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		font-variant-numeric: tabular-nums;
 	}
 
+	.museum-hero-value {
+		margin-top: 8px;
+		font-size: 32px;
+		line-height: 1;
+		color: #f7e4b7;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0.04em;
+	}
+
 .museum-home-nav {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1312,6 +1321,332 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		color: #e2b978;
 		background: rgba(0, 0, 0, 0.18);
 		cursor: pointer;
+	}
+
+	body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-health-view"] .view-content {
+		padding: 10px 14px 18px;
+		background:
+			radial-gradient(circle at 82% 8%, rgba(171, 113, 61, 0.11), transparent 26%),
+			linear-gradient(180deg, rgba(18, 17, 15, 0.98), rgba(10, 10, 9, 0.98));
+		height: 100%;
+		display: block !important;
+		overflow-y: auto !important;
+		overflow-x: hidden !important;
+		scrollbar-gutter: stable;
+	}
+
+	body.museum-desk-enabled .workspace-leaf-content.museum-health-view .view-content {
+		height: 100%;
+		display: block !important;
+		overflow-y: auto !important;
+		overflow-x: hidden !important;
+		scrollbar-gutter: stable;
+	}
+
+	body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-health-view"] .view-header {
+		background: linear-gradient(180deg, rgba(15, 14, 12, 0.98), rgba(13, 12, 11, 0.96));
+		border-bottom: 1px solid rgba(212, 193, 154, 0.12);
+	}
+
+	.museum-health-view-content {
+		min-height: 100%;
+		height: auto;
+		color: var(--museum-text);
+		font-size: 12px;
+		padding-bottom: 96px;
+		overflow: visible;
+	}
+
+	.museum-health-grid {
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		grid-template-areas:
+			"healthHero healthHero healthHero healthHero healthHero healthHero healthTabs healthTabs healthTabs healthTabs healthTabs healthTabs"
+			"healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary"
+			"healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthSleep healthSleep healthExercise healthExercise"
+			"healthFood healthFood healthFood healthFood healthFood healthFood healthMoodDetail healthMoodDetail healthMoodDetail healthMoodDetail healthMoodDetail healthMoodDetail"
+			"healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood"
+			"healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap";
+		gap: 8px;
+		max-width: 1840px;
+		margin: 0 auto;
+		padding-bottom: 96px;
+	}
+
+	.museum-health-card {
+		min-height: 112px;
+	}
+
+	.area-health-hero { grid-area: healthHero; min-height: 190px; }
+	.area-health-tabs { grid-area: healthTabs; min-height: 190px; }
+	.area-health-summary { grid-area: healthSummary; min-height: 118px; }
+	.area-health-period { grid-area: healthPeriod; min-height: 250px; }
+	.area-health-sleep { grid-area: healthSleep; min-height: 250px; }
+	.area-health-exercise { grid-area: healthExercise; min-height: 250px; }
+	.area-health-food { grid-area: healthFood; min-height: 220px; }
+	.area-health-moodDetail { grid-area: healthMoodDetail; min-height: 220px; }
+	.area-health-cycleMood { grid-area: healthCycleMood; min-height: 150px; }
+	.area-health-recap { grid-area: healthRecap; min-height: 148px; }
+
+	.museum-health-hero {
+		background:
+			linear-gradient(rgba(8, 8, 7, 0.34), rgba(8, 8, 7, 0.74)),
+			var(--museum-health-image, var(--museum-hero-image, radial-gradient(circle at 70% 28%, rgba(210, 173, 107, 0.18), transparent 20%), linear-gradient(135deg, #251d15, #111412)));
+		background-size: cover;
+		background-position: center;
+	}
+
+	.area-health-tabs {
+		background:
+			linear-gradient(rgba(8, 8, 7, 0.44), rgba(8, 8, 7, 0.76)),
+			var(--museum-health-tabs-image, var(--museum-study-image, radial-gradient(circle at 24% 22%, rgba(210, 196, 156, 0.16), transparent 22%), linear-gradient(135deg, #2a261d, #121411)));
+		background-size: cover;
+		background-position: center;
+	}
+
+	.museum-health-hero-header,
+	.museum-health-tabs-header,
+	.museum-health-tabs,
+	.museum-health-actions,
+	.museum-period-controls {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.museum-health-hero-header {
+		justify-content: space-between;
+		color: var(--museum-muted);
+	}
+
+	.museum-health-tabs-header {
+		justify-content: space-between;
+		color: var(--museum-muted);
+	}
+
+	.museum-health-hero h1 {
+		margin-top: 42px;
+		font-size: 24px;
+		color: #f5dfaa;
+	}
+
+	.museum-health-hero button,
+	.museum-health-tabs-header button,
+	.museum-health-tabs button,
+	.museum-health-actions button,
+	.museum-period-controls button,
+	.museum-inline-input button {
+		border: 1px solid rgba(212, 193, 154, 0.28);
+		border-radius: 8px;
+		padding: 5px 10px;
+		color: var(--museum-accent-strong);
+		background: rgba(0, 0, 0, 0.22);
+		cursor: pointer;
+	}
+
+	.museum-health-tabs {
+		height: 100%;
+		justify-content: center;
+	}
+
+	.museum-health-tabs button {
+		min-width: 88px;
+		height: 38px;
+		font-size: 14px;
+	}
+
+	.museum-health-tabs button.is-active {
+		background: rgba(212, 193, 154, 0.16);
+		border-color: rgba(239, 211, 154, 0.62);
+	}
+
+	.museum-health-summary {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.museum-health-metric {
+		padding: 10px;
+		border: 1px solid rgba(212, 193, 154, 0.14);
+		border-radius: 10px;
+		background: rgba(255, 255, 255, 0.035);
+	}
+
+	.museum-health-metric span,
+	.museum-health-metric small {
+		display: block;
+		color: var(--museum-muted);
+	}
+
+	.museum-health-metric strong {
+		display: block;
+		margin: 6px 0;
+		color: #f6dfaa;
+		font-size: 24px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.museum-inline-input {
+		display: flex;
+		gap: 6px;
+		margin-top: 8px;
+	}
+
+	.museum-inline-input input,
+	.museum-period-controls input,
+	.museum-health-textarea,
+	.modal input {
+		border: 1px solid rgba(212, 193, 154, 0.2);
+		border-radius: 8px;
+		background: rgba(0, 0, 0, 0.24);
+		color: var(--museum-text);
+	}
+
+	.museum-period-status {
+		display: grid;
+		grid-template-columns: 1fr 1fr 1fr;
+		gap: 8px;
+		margin: 10px 0;
+	}
+
+	.museum-period-status > * {
+		padding: 8px;
+		border-radius: 8px;
+		background: rgba(212, 193, 154, 0.07);
+	}
+
+	.museum-cycle-bar {
+		position: relative;
+		display: grid;
+		grid-template-columns: 20% 14% 34% 32%;
+		height: 16px;
+		margin: 14px 0;
+		border-radius: 999px;
+		overflow: visible;
+		background: rgba(255, 255, 255, 0.08);
+	}
+
+	.museum-cycle-bar span:not(.period-marker) {
+		height: 16px;
+	}
+
+	.period-menstruation { background: linear-gradient(90deg, rgba(137, 75, 70, 0.7), rgba(182, 104, 85, 0.65)); border-radius: 999px 0 0 999px; }
+	.period-after { background: rgba(177, 126, 78, 0.42); }
+	.period-ovulation { background: rgba(205, 151, 82, 0.58); }
+	.period-luteal { background: rgba(122, 101, 139, 0.48); border-radius: 0 999px 999px 0; }
+	.period-marker {
+		position: absolute;
+		top: -5px;
+		width: 10px;
+		height: 26px;
+		border-radius: 999px;
+		background: #f7e4b7;
+		box-shadow: 0 0 16px rgba(247, 228, 183, 0.36);
+		transform: translateX(-50%);
+	}
+
+	.museum-health-textarea {
+		width: 100%;
+		min-height: 72px;
+		margin: 8px 0;
+		resize: vertical;
+	}
+
+	.museum-health-svg,
+	.museum-health-bars,
+	.museum-cycle-mood-chart {
+		width: 100%;
+		height: 118px;
+		margin-top: 8px;
+	}
+
+	.museum-health-svg polyline {
+		fill: none;
+		stroke: #d8a45f;
+		stroke-width: 4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		filter: drop-shadow(0 0 10px rgba(216, 164, 95, 0.2));
+	}
+
+	.museum-health-svg .reference {
+		stroke: rgba(239, 211, 154, 0.26);
+		stroke-dasharray: 5 6;
+	}
+
+	.museum-health-bars {
+		display: flex;
+		align-items: end;
+		gap: 8px;
+		border-bottom: 1px solid rgba(212, 193, 154, 0.12);
+	}
+
+	.museum-health-bars span {
+		flex: 1;
+		min-width: 6px;
+		border-radius: 5px 5px 0 0;
+		background: linear-gradient(180deg, #e2b66f, #8b5a2f);
+	}
+
+	.museum-health-list-row {
+		padding: 7px 0;
+		border-bottom: 1px solid rgba(212, 193, 154, 0.09);
+		color: var(--museum-text);
+	}
+
+	.museum-health-emoji {
+		width: 58px;
+		height: 58px;
+		display: grid;
+		place-items: center;
+		margin: 8px 0;
+		border-radius: 50%;
+		background: rgba(212, 193, 154, 0.09);
+		font-size: 28px;
+	}
+
+	.museum-cycle-mood-chart {
+		display: grid;
+		grid-template-columns: repeat(30, minmax(10px, 1fr));
+		gap: 3px;
+	}
+
+	.museum-cycle-mood-chart > div {
+		position: relative;
+		min-height: 112px;
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.035);
+	}
+
+	.museum-cycle-mood-chart .phase-period { background: rgba(137, 75, 70, 0.26); }
+	.museum-cycle-mood-chart .phase-ovulation { background: rgba(205, 151, 82, 0.24); }
+	.museum-cycle-mood-chart .phase-luteal { background: rgba(122, 101, 139, 0.24); }
+
+	.museum-cycle-mood-chart .mood-dot {
+		position: absolute;
+		left: 50%;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #f2c77f;
+		transform: translateX(-50%);
+	}
+
+	.museum-cycle-mood-chart small {
+		position: absolute;
+		bottom: 2px;
+		left: 0;
+		right: 0;
+		text-align: center;
+		font-size: 8px;
+		color: rgba(243, 234, 215, 0.5);
+	}
+
+	.museum-progress-note {
+		margin-top: 12px;
+		color: #ddc69c;
+		text-align: center;
 	}
 
 	@keyframes museum-ring-pulse {

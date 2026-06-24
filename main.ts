@@ -12,7 +12,9 @@ import {
 } from "obsidian";
 
 const VIEW_TYPE_MUSEUM_HOME = "museum-desk-home-view";
+const VIEW_TYPE_HEALTH_DASHBOARD = "museum-desk-health-view";
 const DASHBOARD_TITLE = "首页仪表盘";
+const HEALTH_DASHBOARD_TITLE = "健康追踪";
 
 type ModuleKey =
 	| "english"
@@ -61,6 +63,51 @@ interface TodayTaskStats {
 	total: number;
 	open: number;
 	tasks: TaskHit[];
+}
+
+type HeroMode = "day" | "week" | "month" | "year";
+type HealthRange = "today" | "week" | "month";
+
+interface FoodEntry {
+	time: string;
+	food: string;
+	calories: number;
+}
+
+interface ExerciseEntry {
+	type: string;
+	minutes: number;
+	note: string;
+}
+
+interface HealthDayData {
+	date: string;
+	sleepHours: number;
+	calories: number;
+	exerciseMinutes: number;
+	periodStart: string;
+	periodDuration: number;
+	periodPhase: string;
+	food: FoodEntry[];
+	exercise: ExerciseEntry[];
+	moodReason: string;
+	periodSymptoms: string;
+	moodEmoji: string;
+}
+
+interface PeriodRecord {
+	start: string;
+	duration: number;
+	end: string;
+}
+
+interface PeriodState {
+	phase: string;
+	start: string;
+	end: string;
+	nextStart: string;
+	progress: number;
+	offsetFromEnd: number;
 }
 
 const DEFAULT_SETTINGS: MuseumDeskSettings = {
@@ -117,6 +164,10 @@ export default class MuseumDeskPlugin extends Plugin {
 			VIEW_TYPE_MUSEUM_HOME,
 			(leaf) => new MuseumDeskHomeView(leaf, this)
 		);
+		this.registerView(
+			VIEW_TYPE_HEALTH_DASHBOARD,
+			(leaf) => new MuseumDeskHealthView(leaf, this)
+		);
 
 		this.addRibbonIcon("layout-dashboard", DASHBOARD_TITLE, () => {
 			void this.activateHomeView();
@@ -127,6 +178,13 @@ export default class MuseumDeskPlugin extends Plugin {
 			name: "Open Museum Desk Home",
 			callback: () => {
 				void this.activateHomeView();
+			}
+		});
+		this.addCommand({
+			id: "open-museum-desk-health",
+			name: "Open Museum Desk Health Dashboard",
+			callback: () => {
+				void this.activateHealthView();
 			}
 		});
 
@@ -190,6 +248,12 @@ export default class MuseumDeskPlugin extends Plugin {
 				void view.render();
 			}
 		});
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_HEALTH_DASHBOARD).forEach((leaf) => {
+			const view = leaf.view;
+			if (view instanceof MuseumDeskHealthView) {
+				void view.render();
+			}
+		});
 	}
 
 	applySettings(): void {
@@ -240,6 +304,15 @@ export default class MuseumDeskPlugin extends Plugin {
 			if (!target) return;
 			leaf = target;
 			await leaf.setViewState({ type: VIEW_TYPE_MUSEUM_HOME, active: true });
+		}
+		await this.app.workspace.revealLeaf(leaf);
+	}
+
+	async activateHealthView(): Promise<void> {
+		let leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_HEALTH_DASHBOARD)[0];
+		if (!leaf) {
+			leaf = this.app.workspace.getLeaf("split", "vertical");
+			await leaf.setViewState({ type: VIEW_TYPE_HEALTH_DASHBOARD, active: true });
 		}
 		await this.app.workspace.revealLeaf(leaf);
 	}
@@ -398,6 +471,266 @@ export default class MuseumDeskPlugin extends Plugin {
 		await this.appendToNote(`Museum Desk/Data/${fileName}`, text);
 	}
 
+	healthNotePath(date: string): string {
+		return `Museum Desk/Health/${date}`;
+	}
+
+	async ensureHealthNote(date: string): Promise<TFile> {
+		const file = await this.ensureNote(this.healthNotePath(date));
+		const content = await this.app.vault.cachedRead(file);
+		if (!content.startsWith("---")) {
+			const next = this.writeFrontmatter(content, {
+				sleep_hours: "0",
+				food_calories: "0",
+				exercise_minutes: "0",
+				period_start: "",
+				period_duration_days: "",
+				period_phase: ""
+			});
+			await this.app.vault.modify(file, this.ensureHealthSections(next));
+		}
+		return file;
+	}
+
+	async readHealthDay(date: string, create = false): Promise<HealthDayData> {
+		const path = normalizePath(`${this.healthNotePath(date)}.md`);
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) {
+			if (create) await this.ensureHealthNote(date);
+			return this.emptyHealthDay(date);
+		}
+		const content = await this.app.vault.cachedRead(file);
+		const fm = this.parseFrontmatter(content);
+		const food = this.parseFoodEntries(content);
+		const exercise = this.parseExerciseEntries(content);
+		const state = await this.computePeriodState(date);
+		return {
+			date,
+			sleepHours: Number.parseFloat(fm.sleep_hours ?? "0") || 0,
+			calories: Number.parseFloat(fm.food_calories ?? "") || food.reduce((sum, item) => sum + item.calories, 0),
+			exerciseMinutes: Number.parseFloat(fm.exercise_minutes ?? "") || exercise.reduce((sum, item) => sum + item.minutes, 0),
+			periodStart: fm.period_start ?? "",
+			periodDuration: Number.parseInt(fm.period_duration_days ?? "0", 10) || 0,
+			periodPhase: state.phase || fm.period_phase || "未记录",
+			food,
+			exercise,
+			moodReason: this.readSection(content, "情绪原因"),
+			periodSymptoms: this.readSection(content, "经期症状"),
+			moodEmoji: await this.getMoodEmoji(date)
+		};
+	}
+
+	emptyHealthDay(date: string): HealthDayData {
+		return {
+			date,
+			sleepHours: 0,
+			calories: 0,
+			exerciseMinutes: 0,
+			periodStart: "",
+			periodDuration: 0,
+			periodPhase: "未记录",
+			food: [],
+			exercise: [],
+			moodReason: "",
+			periodSymptoms: "",
+			moodEmoji: "未记录"
+		};
+	}
+
+	async saveHealthFrontmatter(date: string, updates: Record<string, string | number>): Promise<void> {
+		const file = await this.ensureHealthNote(date);
+		const content = await this.app.vault.cachedRead(file);
+		const fm = this.parseFrontmatter(content);
+		Object.entries(updates).forEach(([key, value]) => {
+			fm[key] = `${value}`;
+		});
+		const state = await this.computePeriodState(date);
+		if (state.phase !== "未记录") fm.period_phase = state.phase;
+		await this.app.vault.modify(file, this.ensureHealthSections(this.writeFrontmatter(content, fm)));
+	}
+
+	async savePeriodRecord(start: string, duration: number): Promise<void> {
+		const file = await this.ensureHealthNote(start);
+		const content = await this.app.vault.cachedRead(file);
+		const fm = this.parseFrontmatter(content);
+		fm.period_start = start;
+		fm.period_duration_days = `${Math.max(1, duration)}`;
+		await this.app.vault.modify(file, this.ensureHealthSections(this.writeFrontmatter(content, fm)));
+		const state = await this.computePeriodState(start);
+		await this.saveHealthFrontmatter(start, { period_phase: state.phase });
+		await this.writeDataBackup("period-records.md", `- ${new Date().toISOString()} start=${start} duration=${duration}\n`);
+	}
+
+	async addFoodEntry(date: string, entry: FoodEntry): Promise<void> {
+		const file = await this.ensureHealthNote(date);
+		const content = await this.app.vault.cachedRead(file);
+		const rows = this.parseFoodEntries(content);
+		rows.push(entry);
+		rows.sort((a, b) => a.time.localeCompare(b.time));
+		const body = rows.map((item) => `- ${item.time} | ${item.food} | ${item.calories} kcal`).join("\n");
+		const next = this.replaceSection(content, "饮食记录", body);
+		const total = rows.reduce((sum, item) => sum + item.calories, 0);
+		await this.app.vault.modify(file, this.writeFrontmatter(next, { ...this.parseFrontmatter(next), food_calories: `${total}` }));
+	}
+
+	async addExerciseEntry(date: string, entry: ExerciseEntry): Promise<void> {
+		const file = await this.ensureHealthNote(date);
+		const content = await this.app.vault.cachedRead(file);
+		const rows = this.parseExerciseEntries(content);
+		rows.push(entry);
+		const body = rows.map((item) => `- ${item.type} | ${item.minutes} 分钟${item.note ? ` | ${item.note}` : ""}`).join("\n");
+		const next = this.replaceSection(content, "运动记录", body);
+		const total = rows.reduce((sum, item) => sum + item.minutes, 0);
+		await this.app.vault.modify(file, this.writeFrontmatter(next, { ...this.parseFrontmatter(next), exercise_minutes: `${total}` }));
+	}
+
+	async saveHealthSection(date: string, heading: "情绪原因" | "经期症状", text: string): Promise<void> {
+		const file = await this.ensureHealthNote(date);
+		const content = await this.app.vault.cachedRead(file);
+		await this.app.vault.modify(file, this.replaceSection(content, heading, text.trim()));
+	}
+
+	async getPeriodRecords(): Promise<PeriodRecord[]> {
+		const records: PeriodRecord[] = [];
+		const files = this.app.vault.getMarkdownFiles().filter((file) => file.path.startsWith("Museum Desk/Health/"));
+		for (const file of files) {
+			const fm = this.parseFrontmatter(await this.app.vault.cachedRead(file));
+			const start = fm.period_start;
+			const duration = Number.parseInt(fm.period_duration_days ?? "0", 10);
+			if (!start || !duration) continue;
+			records.push({
+				start,
+				duration,
+				end: this.addDays(start, duration - 1)
+			});
+		}
+		return records
+			.filter((record, index, all) => all.findIndex((item) => item.start === record.start) === index)
+			.sort((a, b) => a.start.localeCompare(b.start));
+	}
+
+	async computePeriodState(date: string): Promise<PeriodState> {
+		const records = await this.getPeriodRecords();
+		if (!records.length) {
+			return { phase: "未记录", start: "", end: "", nextStart: "", progress: 0, offsetFromEnd: 0 };
+		}
+		const earlier = records.filter((record) => record.start <= date);
+		const current = earlier[earlier.length - 1] ?? records[records.length - 1];
+		const previous = records.length >= 2 ? records[records.length - 2] : null;
+		const interval = previous ? Math.max(18, this.diffDays(previous.start, current.start)) : 28;
+		const nextStart = this.addDays(current.start, interval);
+		const offsetStart = this.diffDays(current.start, date);
+		const offsetEnd = this.diffDays(current.end, date);
+		let phase = "未记录";
+		if (date >= current.start && date <= current.end) {
+			phase = `经期中第 ${offsetStart + 1} 天`;
+		} else if (offsetEnd >= 1 && offsetEnd <= 4) {
+			phase = "经期后";
+		} else if (offsetEnd >= 5 && offsetEnd <= 14) {
+			phase = offsetEnd === 10 ? "排卵日" : "排卵期";
+		} else if (offsetEnd >= 15 && date < nextStart) {
+			phase = "黄体期";
+		} else if (date >= nextStart) {
+			phase = "经期前";
+		}
+		const cycleLength = Math.max(1, this.diffDays(current.start, nextStart));
+		const progress = Math.min(100, Math.max(0, (this.diffDays(current.start, date) / cycleLength) * 100));
+		return { phase, start: current.start, end: current.end, nextStart, progress, offsetFromEnd: offsetEnd };
+	}
+
+	parseFrontmatter(content: string): Record<string, string> {
+		if (!content.startsWith("---")) return {};
+		const end = content.indexOf("\n---", 3);
+		if (end === -1) return {};
+		return content
+			.slice(3, end)
+			.split("\n")
+			.reduce<Record<string, string>>((acc, line) => {
+				const index = line.indexOf(":");
+				if (index > -1) acc[line.slice(0, index).trim()] = line.slice(index + 1).trim().replace(/^"|"$/g, "");
+				return acc;
+			}, {});
+	}
+
+	writeFrontmatter(content: string, values: Record<string, string>): string {
+		const body = content.startsWith("---") ? content.slice(content.indexOf("\n---", 3) + 4).replace(/^\n/, "") : content;
+		const fm = Object.entries(values)
+			.map(([key, value]) => `${key}: ${value}`)
+			.join("\n");
+		return `---\n${fm}\n---\n${body}`;
+	}
+
+	ensureHealthSections(content: string): string {
+		let next = content;
+		["饮食记录", "运动记录", "情绪原因", "经期症状"].forEach((heading) => {
+			if (!new RegExp(`^## ${heading}$`, "m").test(next)) {
+				next = `${next.trim()}\n\n## ${heading}\n\n`;
+			}
+		});
+		return next;
+	}
+
+	readSection(content: string, heading: string): string {
+		const match = content.match(new RegExp(`^## ${heading}\\n([\\s\\S]*?)(?=\\n## |$)`, "m"));
+		return match?.[1]?.trim() ?? "";
+	}
+
+	replaceSection(content: string, heading: string, body: string): string {
+		const ensured = this.ensureHealthSections(content);
+		const replacement = `## ${heading}\n${body.trim()}\n`;
+		return ensured.replace(new RegExp(`## ${heading}\\n[\\s\\S]*?(?=\\n## |$)`), replacement);
+	}
+
+	parseFoodEntries(content: string): FoodEntry[] {
+		return this.readSection(content, "饮食记录")
+			.split("\n")
+			.map((line) => line.match(/^-\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(\d+(?:\.\d+)?)\s*kcal/i))
+			.filter((match): match is RegExpMatchArray => Boolean(match))
+			.map((match) => ({ time: match[1], food: match[2], calories: Number.parseFloat(match[3]) || 0 }));
+	}
+
+	parseExerciseEntries(content: string): ExerciseEntry[] {
+		return this.readSection(content, "运动记录")
+			.split("\n")
+			.map((line) => line.match(/^-\s*(.*?)\s*\|\s*(\d+(?:\.\d+)?)\s*分钟(?:\s*\|\s*(.*))?/))
+			.filter((match): match is RegExpMatchArray => Boolean(match))
+			.map((match) => ({ type: match[1], minutes: Number.parseFloat(match[2]) || 0, note: match[3] ?? "" }));
+	}
+
+	async getMoodEmoji(date: string): Promise<string> {
+		const file = this.app.vault.getAbstractFileByPath("Museum Desk/Mood Log.md");
+		if (!(file instanceof TFile)) return "未记录";
+		const content = await this.app.vault.cachedRead(file);
+		const local = new Date(`${date}T00:00:00`).toLocaleDateString("zh-CN");
+		const rows = content.split("\n").filter((line) => line.includes(local));
+		const latest = rows[rows.length - 1] ?? "";
+		return latest.match(/[🙂😌😐🙁😔😣]/)?.[0] ?? "未记录";
+	}
+
+	moodValue(emoji: string): number {
+		return ({ "🙂": 5, "😌": 4, "😐": 3, "🙁": 2, "😔": 2, "😣": 1 } as Record<string, number>)[emoji] ?? 0;
+	}
+
+	addDays(date: string, days: number): string {
+		const next = new Date(`${date}T00:00:00`);
+		next.setDate(next.getDate() + days);
+		return this.todayKey(next);
+	}
+
+	diffDays(start: string, end: string): number {
+		return Math.floor((new Date(`${end}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / 86_400_000);
+	}
+
+	rangeDates(range: HealthRange): string[] {
+		const length = range === "today" ? 1 : range === "week" ? 7 : 30;
+		const today = new Date();
+		return Array.from({ length }, (_, index) => {
+			const day = new Date(today);
+			day.setDate(today.getDate() - (length - 1 - index));
+			return this.todayKey(day);
+		});
+	}
+
 	async findOpenTasks(limit = 6): Promise<TaskHit[]> {
 		const stats = await this.getTodayTaskStats();
 		return stats.tasks.filter((task) => !task.done).slice(0, limit);
@@ -547,6 +880,7 @@ class MuseumDeskHomeView extends ItemView {
 	private pendingFocusSeconds = 0;
 	private heatmapDate = new Date();
 	private heatmapMode: "month" | "year" = "month";
+	private heroMode: HeroMode = "day";
 
 	constructor(leaf: WorkspaceLeaf, plugin: MuseumDeskPlugin) {
 		super(leaf);
@@ -609,22 +943,47 @@ class MuseumDeskHomeView extends ItemView {
 		});
 		card.createEl("h1", { text: this.plugin.settings.heroTitle });
 		card.createEl("p", { cls: "museum-card-kicker", text: "专注当下，长期主义" });
-		const now = new Date();
-		card.createEl("div", {
-			cls: "museum-large-date",
-			text: `${now.getMonth() + 1}月${now.getDate()}日  星期${"日一二三四五六"[now.getDay()]}`
-		});
-		card.createEl("div", { cls: "museum-clock", text: this.formatClock(now) });
+		const display = this.heroDisplay(new Date());
+		card.createEl("div", { cls: "museum-large-date", text: display.label });
+		card.createEl("div", { cls: this.heroMode === "day" ? "museum-clock" : "museum-hero-value", text: display.value });
 		const switches = card.createDiv({ cls: "museum-segments" });
-		["日", "周", "月", "年"].forEach((label, index) => {
-			switches.createEl("button", {
-				cls: index === 0 ? "is-active" : "",
-				text: label
+		(["day", "week", "month", "year"] as HeroMode[]).forEach((mode) => {
+			const button = switches.createEl("button", {
+				cls: this.heroMode === mode ? "is-active" : "",
+				text: ({ day: "日", week: "周", month: "月", year: "年" } as Record<HeroMode, string>)[mode]
+			});
+			button.addEventListener("click", async () => {
+				this.heroMode = mode;
+				await this.render();
 			});
 		});
 		card.createEl("blockquote", {
 			text: "真正的自由，是专注自己的热爱并把它做到极致。"
 		});
+	}
+
+	heroDisplay(date: Date): { label: string; value: string } {
+		if (this.heroMode === "week") {
+			return { label: `${date.getFullYear()}年`, value: `本年第 ${this.isoWeek(date)} 周` };
+		}
+		if (this.heroMode === "month") {
+			return { label: `${date.getFullYear()}年`, value: date.toLocaleString("en-US", { month: "long" }) };
+		}
+		if (this.heroMode === "year") {
+			return { label: "Current Year", value: `${date.getFullYear()}` };
+		}
+		return {
+			label: `${date.getMonth() + 1}月${date.getDate()}日  星期${"日一二三四五六"[date.getDay()]}`,
+			value: this.formatClock(date)
+		};
+	}
+
+	isoWeek(date: Date): number {
+		const current = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+		const day = current.getUTCDay() || 7;
+		current.setUTCDate(current.getUTCDate() + 4 - day);
+		const yearStart = new Date(Date.UTC(current.getUTCFullYear(), 0, 1));
+		return Math.ceil((((current.getTime() - yearStart.getTime()) / 86_400_000) + 1) / 7);
 	}
 
 	renderStudy(grid: HTMLElement): void {
@@ -674,14 +1033,14 @@ class MuseumDeskHomeView extends ItemView {
 	renderNav(grid: HTMLElement): void {
 		const card = this.card(grid, "nav", "", "");
 		const nav = card.createDiv({ cls: "museum-home-nav" });
-			const items: Array<[string, string, string, string]> = [
+		const items: Array<[string, string, string, string]> = [
 				["book-open", "英语学习", "单词 · 阅读 · 听力", "学习记录/英语学习"],
 				["archive", "知识库", "笔记 · 索引 · 知识脉络", "学习记录"],
 				["file-pen", "随手记", "灵感 · 日记 · 闪念", "Museum Desk"],
 				["pen-tool", "工作记录", "家教 · 项目 · 输出", "工作记录/工作记录主页"],
 				["calendar-check", "任务管理", "清单 · 计划 · 待办", "学习记录/task 命令面板/未命名"],
 			["smile", "情绪记录", "心情 · 复盘 · 调节", "Museum Desk/Pages/60 Mood Room"],
-			["heart-pulse", "健康追踪", "运动 · 睡眠 · 饮食", "Museum Desk/Pages/70 Health Ledger"]
+			["heart-pulse", "健康追踪", "运动 · 睡眠 · 饮食", ""]
 		];
 		for (const [icon, title, note, path] of items) {
 			const button = nav.createEl("button", { cls: "museum-space-button" });
@@ -690,7 +1049,9 @@ class MuseumDeskHomeView extends ItemView {
 				label.createEl("strong", { text: title });
 				label.createEl("small", { text: note });
 				button.addEventListener("click", () => {
-					if (["英语学习", "知识库", "随手记"].includes(title)) {
+					if (title === "健康追踪") {
+						void this.plugin.activateHealthView();
+					} else if (["英语学习", "知识库", "随手记"].includes(title)) {
 						void this.plugin.openFolder(path);
 					} else {
 						void this.plugin.openPath(path);
@@ -768,8 +1129,7 @@ class MuseumDeskHomeView extends ItemView {
 					await this.render();
 				});
 			});
-			const counts = await this.plugin.moodCounts(this.pastSevenDays());
-			this.barChart(card, counts);
+			card.createEl("p", { cls: "museum-source", text: "点击表情会写入 Museum Desk/Mood Log，并同步到健康追踪。" });
 		}
 
 	renderHealth(grid: HTMLElement): void {
@@ -800,8 +1160,8 @@ class MuseumDeskHomeView extends ItemView {
 			ring.style.setProperty("--museum-ring-percent", `${percent}%`);
 			card.createEl("p", { text: `今日已完成 ${done} / 今日任务 ${stats.total}` });
 			card.createEl("p", { cls: "museum-source", text: "统计 due 今日、scheduled 今日、今日循环任务" });
-			const counts = await this.plugin.taskCompletionCounts(this.pastSevenDays());
-			this.lineChart(card, counts);
+			const status = percent === 100 ? "今天的任务已经收束完成。" : stats.total ? "继续推进，完成率会实时更新。" : "今天暂时没有计划任务。";
+			card.createEl("p", { cls: "museum-progress-note", text: status });
 		}
 
 		renderHeatmaps(grid: HTMLElement): void {
@@ -988,7 +1348,7 @@ class MuseumDeskHomeView extends ItemView {
 	tick(): void {
 		void this.handleMidnight();
 		const clock = this.contentEl.querySelector<HTMLElement>(".museum-clock");
-		if (clock) clock.setText(this.formatClock(new Date()));
+		if (clock && this.heroMode === "day") clock.setText(this.formatClock(new Date()));
 		const parts = this.durationParts(this.obsidianUsageSeconds());
 		const usageParts = this.contentEl.querySelectorAll<HTMLElement>(".museum-usage-part strong");
 		[parts.days, parts.hours, parts.minutes, parts.seconds].forEach((value, index) => {
@@ -1035,6 +1395,299 @@ class MuseumDeskHomeView extends ItemView {
 		}
 }
 
+class MuseumDeskHealthView extends ItemView {
+	plugin: MuseumDeskPlugin;
+	private range: HealthRange = "today";
+
+	constructor(leaf: WorkspaceLeaf, plugin: MuseumDeskPlugin) {
+		super(leaf);
+		this.plugin = plugin;
+	}
+
+	getViewType(): string {
+		return VIEW_TYPE_HEALTH_DASHBOARD;
+	}
+
+	getDisplayText(): string {
+		return HEALTH_DASHBOARD_TITLE;
+	}
+
+	getIcon(): string {
+		return "heart-pulse";
+	}
+
+	async onOpen(): Promise<void> {
+		this.containerEl.addClass("museum-health-view");
+		await this.render();
+	}
+
+	async render(): Promise<void> {
+		const root = this.contentEl;
+		root.empty();
+		root.addClass("museum-health-view-content");
+		const dates = this.plugin.rangeDates(this.range);
+		const days: HealthDayData[] = [];
+		for (const date of dates) {
+			days.push(await this.plugin.readHealthDay(date, date === this.plugin.todayKey()));
+		}
+		const today = days[days.length - 1] ?? this.plugin.emptyHealthDay(this.plugin.todayKey());
+		const period = await this.plugin.computePeriodState(today.date);
+		const grid = root.createDiv({ cls: "museum-health-grid" });
+		await this.renderHero(grid, today);
+		this.renderRangeTabs(grid);
+		this.renderSummary(grid, today, days);
+		this.renderPeriod(grid, today, period);
+		this.renderTrends(grid, days);
+		if (this.range === "month") this.renderCycleMood(grid, days);
+		this.renderFoodMood(grid, today);
+		this.renderRecap(grid, days, period);
+	}
+
+	async renderHero(grid: HTMLElement, today: HealthDayData): Promise<void> {
+		const card = this.card(grid, "hero museum-health-hero");
+		const image = this.plugin.settings.cardImages.healthHero || this.plugin.settings.heroImage;
+		const resolved = this.plugin.resolveImage(image);
+		if (resolved) card.style.setProperty("--museum-health-image", `url("${resolved}")`);
+		const header = card.createDiv({ cls: "museum-health-hero-header" });
+		header.createEl("span", { text: "健康追踪" });
+		header.createEl("button", { text: "更换背景图" }).addEventListener("click", () => {
+			new CardImagePathModal(this.app, this.plugin, "healthHero", "健康仪表盘背景").open();
+		});
+		card.createEl("h1", { text: "身体是一座需要温柔记录的博物馆" });
+		card.createEl("p", { text: `今天：睡眠 ${today.sleepHours}h / 摄入 ${today.calories} kcal / 运动 ${today.exerciseMinutes} 分钟` });
+	}
+
+	renderRangeTabs(grid: HTMLElement): void {
+		const card = this.card(grid, "tabs");
+		const image = this.plugin.settings.cardImages.healthTabs || this.plugin.settings.studyImage || "Museum Desk/Assets/study-rain-street.jpg";
+		const resolved = this.plugin.resolveImage(image);
+		if (resolved) card.style.setProperty("--museum-health-tabs-image", `url("${resolved}")`);
+		const header = card.createDiv({ cls: "museum-health-tabs-header" });
+		header.createSpan({ text: "视角切换" });
+		header.createEl("button", { text: "更换背景图" }).addEventListener("click", () => {
+			new CardImagePathModal(this.app, this.plugin, "healthTabs", "健康视角切换背景").open();
+		});
+		const tabs = card.createDiv({ cls: "museum-health-tabs" });
+		([
+			["today", "今日"],
+			["week", "本周"],
+			["month", "本月"]
+		] as Array<[HealthRange, string]>).forEach(([range, label]) => {
+			const button = tabs.createEl("button", { cls: this.range === range ? "is-active" : "", text: label });
+			button.addEventListener("click", async () => {
+				this.range = range;
+				await this.render();
+			});
+		});
+	}
+
+	renderSummary(grid: HTMLElement, today: HealthDayData, days: HealthDayData[]): void {
+		const card = this.card(grid, "summary");
+		const summary = card.createDiv({ cls: "museum-health-summary" });
+		this.metric(summary, "今日睡眠", `${today.sleepHours.toFixed(1)}h`, "目标 8 小时", async (value) => {
+			await this.plugin.saveHealthFrontmatter(today.date, { sleep_hours: value });
+			await this.render();
+		});
+		this.metric(summary, "饮食热量", `${today.calories} kcal`, `窗口均值 ${Math.round(this.avg(days.map((day) => day.calories)))} kcal`);
+		this.metric(summary, "运动时长", `${today.exerciseMinutes} 分钟`, `窗口累计 ${days.reduce((sum, day) => sum + day.exerciseMinutes, 0)} 分钟`);
+	}
+
+	metric(parent: HTMLElement, title: string, value: string, note: string, save?: (value: number) => Promise<void>): void {
+		const item = parent.createDiv({ cls: "museum-health-metric" });
+		item.createEl("span", { text: title });
+		item.createEl("strong", { text: value });
+		item.createEl("small", { text: note });
+		if (save) {
+			const row = item.createDiv({ cls: "museum-inline-input" });
+			const input = row.createEl("input", { type: "number", attr: { step: "0.5", min: "0", placeholder: "记录" } });
+			row.createEl("button", { text: "保存" }).addEventListener("click", async () => {
+				const parsed = Number.parseFloat(input.value);
+				if (!Number.isFinite(parsed)) return;
+				await save(parsed);
+			});
+		}
+	}
+
+	renderPeriod(grid: HTMLElement, today: HealthDayData, period: PeriodState): void {
+		const card = this.card(grid, "period");
+		this.sectionTitle(card, "经期记录与预测");
+		const controls = card.createDiv({ cls: "museum-period-controls" });
+		const start = controls.createEl("input", { type: "date" });
+		start.value = period.start || today.date;
+		const duration = controls.createEl("input", { type: "number", value: `${today.periodDuration || 7}`, attr: { min: "1" } });
+		controls.createEl("button", { text: "保存经期" }).addEventListener("click", async () => {
+			await this.plugin.savePeriodRecord(start.value || today.date, Number.parseInt(duration.value || "7", 10));
+			new Notice("经期记录已保存");
+			await this.render();
+		});
+		const status = card.createDiv({ cls: "museum-period-status" });
+		status.createEl("strong", { text: period.phase });
+		status.createEl("span", { text: period.start ? `本次 ${period.start} 至 ${period.end}` : "尚未记录本次经期" });
+		status.createEl("span", { text: period.nextStart ? `预测下次开始：${period.nextStart}` : "记录后会自动预测下次开始日期" });
+		const bar = card.createDiv({ cls: "museum-cycle-bar" });
+		bar.createSpan({ cls: "period-menstruation" });
+		bar.createSpan({ cls: "period-after" });
+		bar.createSpan({ cls: "period-ovulation" });
+		bar.createSpan({ cls: "period-luteal" });
+		const marker = bar.createSpan({ cls: "period-marker" });
+		marker.style.left = `${period.progress}%`;
+		const symptoms = card.createEl("textarea", {
+			cls: "museum-health-textarea",
+			attr: { placeholder: "经期症状备注：痛经、流量、体感..." }
+		});
+		symptoms.value = today.periodSymptoms;
+		card.createEl("button", { cls: "museum-primary-button", text: "保存症状备注" }).addEventListener("click", async () => {
+			await this.plugin.saveHealthSection(today.date, "经期症状", symptoms.value);
+			new Notice("症状备注已保存");
+		});
+	}
+
+	renderTrends(grid: HTMLElement, days: HealthDayData[]): void {
+		const sleep = this.card(grid, "sleep");
+		const exercise = this.card(grid, "exercise");
+		this.sectionTitle(sleep, "睡眠趋势");
+		this.lineChart(sleep, days.map((day) => day.sleepHours), 8);
+		sleep.createEl("p", { cls: "museum-source", text: "横线为 8 小时目标" });
+		this.sectionTitle(exercise, "运动趋势");
+		this.barChart(exercise, days.map((day) => day.exerciseMinutes));
+		exercise.createEl("button", { cls: "museum-primary-button", text: "添加运动" }).addEventListener("click", () => {
+			new ExerciseEntryModal(this.app, this.plugin, async () => this.render()).open();
+		});
+	}
+
+	renderCycleMood(grid: HTMLElement, days: HealthDayData[]): void {
+		const card = this.card(grid, "cycleMood");
+		this.sectionTitle(card, "月度经期-情绪关联");
+		const chart = card.createDiv({ cls: "museum-cycle-mood-chart" });
+		days.forEach((day) => {
+			const value = this.plugin.moodValue(day.moodEmoji);
+			const column = chart.createDiv({ cls: `phase-${this.phaseClass(day.periodPhase)}` });
+			column.createSpan({ cls: "mood-dot" }).style.bottom = `${Math.max(8, value * 18)}%`;
+			column.createEl("small", { text: day.date.slice(8) });
+		});
+	}
+
+	renderFoodMood(grid: HTMLElement, today: HealthDayData): void {
+		const food = this.card(grid, "food");
+		this.sectionTitle(food, "饮食流水账");
+		if (!today.food.length) food.createEl("p", { cls: "museum-empty", text: "今天还没有饮食记录。" });
+		today.food.forEach((item) => {
+			food.createDiv({ cls: "museum-health-list-row", text: `${item.time}  ${item.food}  ${item.calories} kcal` });
+		});
+		food.createEl("strong", { text: `今日总热量：${today.calories} kcal` });
+		food.createEl("button", { cls: "museum-primary-button", text: "添加饮食" }).addEventListener("click", () => {
+			new FoodEntryModal(this.app, this.plugin, async () => this.render()).open();
+		});
+
+		const mood = this.card(grid, "moodDetail");
+		this.sectionTitle(mood, "情绪记录");
+		mood.createEl("div", { cls: "museum-health-emoji", text: today.moodEmoji });
+		const textarea = mood.createEl("textarea", {
+			cls: "museum-health-textarea",
+			attr: { placeholder: "今天这个情绪背后的原因..." }
+		});
+		textarea.value = today.moodReason;
+		mood.createEl("button", { cls: "museum-primary-button", text: "保存情绪原因" }).addEventListener("click", async () => {
+			await this.plugin.saveHealthSection(today.date, "情绪原因", textarea.value);
+			new Notice("情绪原因已保存");
+		});
+	}
+
+	renderRecap(grid: HTMLElement, days: HealthDayData[], period: PeriodState): void {
+		const card = this.card(grid, "recap");
+		this.sectionTitle(card, "目标复盘总结");
+		const text = this.recapText(days, period);
+		text.split("\n").forEach((line) => card.createEl("p", { text: line }));
+		const actions = card.createDiv({ cls: "museum-health-actions" });
+		actions.createEl("button", { text: "复制复盘文本" }).addEventListener("click", async () => {
+			await navigator.clipboard.writeText(text);
+			new Notice("复盘文本已复制");
+		});
+		actions.createEl("button", { text: "存入今日日记" }).addEventListener("click", async () => {
+			const target = days[days.length - 1]?.date ?? this.plugin.todayKey();
+			await this.plugin.appendToNote(this.plugin.healthNotePath(target), `\n## 健康复盘\n${text}\n`);
+			new Notice("已写入健康日记");
+		});
+	}
+
+	recapText(days: HealthDayData[], period: PeriodState): string {
+		const sleepAvg = this.avg(days.map((day) => day.sleepHours));
+		const sleepRate = Math.round((days.filter((day) => day.sleepHours >= 8).length / Math.max(1, days.length)) * 100);
+		const workouts = days.filter((day) => day.exerciseMinutes >= 60).length;
+		const exerciseTotal = days.reduce((sum, day) => sum + day.exerciseMinutes, 0);
+		const calorieAvg = this.avg(days.map((day) => day.calories));
+		const calorieRate = Math.round((days.filter((day) => day.calories > 0 && day.calories <= 1300).length / Math.max(1, days.length)) * 100);
+		const moodByPhase = days
+			.filter((day) => this.plugin.moodValue(day.moodEmoji) > 0)
+			.reduce<Record<string, number[]>>((acc, day) => {
+				const key = day.periodPhase.replace(/第\s*\d+\s*天/g, "").trim() || "未记录";
+				acc[key] = [...(acc[key] ?? []), this.plugin.moodValue(day.moodEmoji)];
+				return acc;
+			}, {});
+		const best = Object.entries(moodByPhase)
+			.map(([phase, values]) => [phase, this.avg(values)] as [string, number])
+			.sort((a, b) => b[1] - a[1])[0];
+		return [
+			`范围：${days[0]?.date ?? ""} 至 ${days[days.length - 1]?.date ?? ""}`,
+			`睡眠目标：平均 ${sleepAvg.toFixed(1)} 小时，达标率 ${sleepRate}%`,
+			`运动目标：${workouts} 次 >= 60 分钟，累计 ${exerciseTotal} 分钟，${workouts >= 3 ? "已达标" : "未达标"}`,
+			`饮食目标：日均 ${Math.round(calorieAvg)} kcal，达标率 ${calorieRate}%`,
+			`经期洞察：${best ? `${best[0]} 情绪平均值最高` : `${period.phase}，记录更多情绪后会生成趋势洞察`}`
+		].join("\n");
+	}
+
+	card(parent: HTMLElement, area: string): HTMLElement {
+		return parent.createDiv({ cls: `museum-live-card museum-health-card area-health-${area}` });
+	}
+
+	sectionTitle(parent: HTMLElement, title: string): void {
+		parent.createEl("h3", { text: title });
+	}
+
+	lineChart(parent: HTMLElement, values: number[], reference?: number): void {
+		const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		svg.setAttribute("viewBox", "0 0 320 110");
+		svg.classList.add("museum-health-svg");
+		const max = Math.max(reference ?? 0, 1, ...values);
+		if (reference) {
+			const y = 100 - (reference / max) * 88;
+			const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+			line.setAttribute("x1", "8");
+			line.setAttribute("x2", "312");
+			line.setAttribute("y1", `${y}`);
+			line.setAttribute("y2", `${y}`);
+			line.classList.add("reference");
+			svg.appendChild(line);
+		}
+		const points = values.map((value, index) => `${8 + (index * 304) / Math.max(1, values.length - 1)},${100 - (value / max) * 88}`).join(" ");
+		const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+		poly.setAttribute("points", points);
+		svg.appendChild(poly);
+		parent.appendChild(svg);
+	}
+
+	barChart(parent: HTMLElement, values: number[]): void {
+		const chart = parent.createDiv({ cls: "museum-health-bars" });
+		const max = Math.max(1, ...values);
+		values.forEach((value) => {
+			const bar = chart.createSpan();
+			bar.style.height = `${10 + (value / max) * 78}px`;
+		});
+	}
+
+	phaseClass(phase: string): string {
+		if (phase.includes("经期")) return "period";
+		if (phase.includes("排卵")) return "ovulation";
+		if (phase.includes("黄体")) return "luteal";
+		return "neutral";
+	}
+
+	avg(values: number[]): number {
+		const filtered = values.filter((value) => Number.isFinite(value));
+		return filtered.reduce((sum, value) => sum + value, 0) / Math.max(1, filtered.length);
+	}
+}
+
 class ImagePathModal extends Modal {
 	constructor(
 		app: App,
@@ -1060,6 +1713,90 @@ class ImagePathModal extends Modal {
 			button.setButtonText("保存").setCta().onClick(async () => {
 				await this.plugin.saveSettings();
 				this.close();
+			});
+		});
+	}
+}
+
+class CardImagePathModal extends Modal {
+	constructor(
+		app: App,
+		private plugin: MuseumDeskPlugin,
+		private key: string,
+		private title: string
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.contentEl.empty();
+		this.contentEl.createEl("h2", { text: this.title });
+		new Setting(this.contentEl)
+			.setName("Vault 图片路径或 URL")
+			.setDesc("建议把图片放进 vault 内，例如：Museum Desk/Assets/health.jpg，然后填这个相对路径。")
+			.addText((text) => {
+				text.setValue(this.plugin.settings.cardImages[this.key] ?? "");
+				text.onChange((value) => {
+					this.plugin.settings.cardImages[this.key] = value.trim();
+				});
+			});
+		new Setting(this.contentEl).addButton((button) => {
+			button.setButtonText("保存").setCta().onClick(async () => {
+				await this.plugin.saveSettings();
+				this.close();
+			});
+		});
+	}
+}
+
+class FoodEntryModal extends Modal {
+	constructor(app: App, private plugin: MuseumDeskPlugin, private afterSave: () => Promise<void>) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.contentEl.empty();
+		this.contentEl.createEl("h2", { text: "添加饮食" });
+		const time = this.contentEl.createEl("input", { type: "time" });
+		time.value = new Date().toTimeString().slice(0, 5);
+		const food = this.contentEl.createEl("input", { type: "text", attr: { placeholder: "食物描述" } });
+		const calories = this.contentEl.createEl("input", { type: "number", attr: { placeholder: "千卡" } });
+		new Setting(this.contentEl).addButton((button) => {
+			button.setButtonText("保存").setCta().onClick(async () => {
+				if (!food.value.trim()) return;
+				await this.plugin.addFoodEntry(this.plugin.todayKey(), {
+					time: time.value || new Date().toTimeString().slice(0, 5),
+					food: food.value.trim(),
+					calories: Number.parseFloat(calories.value) || 0
+				});
+				this.close();
+				await this.afterSave();
+			});
+		});
+	}
+}
+
+class ExerciseEntryModal extends Modal {
+	constructor(app: App, private plugin: MuseumDeskPlugin, private afterSave: () => Promise<void>) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.contentEl.empty();
+		this.contentEl.createEl("h2", { text: "添加运动" });
+		const type = this.contentEl.createEl("input", { type: "text", attr: { placeholder: "运动类型，例如：快走 / 瑜伽" } });
+		const minutes = this.contentEl.createEl("input", { type: "number", attr: { placeholder: "分钟" } });
+		const note = this.contentEl.createEl("input", { type: "text", attr: { placeholder: "备注，可选" } });
+		new Setting(this.contentEl).addButton((button) => {
+			button.setButtonText("保存").setCta().onClick(async () => {
+				if (!type.value.trim()) return;
+				await this.plugin.addExerciseEntry(this.plugin.todayKey(), {
+					type: type.value.trim(),
+					minutes: Number.parseFloat(minutes.value) || 0,
+					note: note.value.trim()
+				});
+				this.close();
+				await this.afterSave();
 			});
 		});
 	}
