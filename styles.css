@@ -1363,7 +1363,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		grid-template-areas:
 			"healthHero healthHero healthHero healthHero healthHero healthHero healthTabs healthTabs healthTabs healthTabs healthTabs healthTabs"
 			"healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary healthSummary"
-			"healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthPeriod healthSleep healthSleep healthExercise healthExercise"
+			"healthPeriod healthPeriod healthPeriod healthPeriod healthSleep healthSleep healthSleep healthSleep healthExercise healthExercise healthExercise healthExercise"
 			"healthFood healthFood healthFood healthFood healthFood healthFood healthMoodDetail healthMoodDetail healthMoodDetail healthMoodDetail healthMoodDetail healthMoodDetail"
 			"healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood healthCycleMood"
 			"healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap healthRecap";
@@ -1596,14 +1596,17 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 	}
 
 	.museum-health-emoji {
-		width: 58px;
+		width: 64px;
 		height: 58px;
 		display: grid;
 		place-items: center;
 		margin: 8px 0;
-		border-radius: 50%;
+		border-radius: 999px;
 		background: rgba(212, 193, 154, 0.09);
-		font-size: 28px;
+		border: 1px solid rgba(212, 193, 154, 0.18);
+		color: #f6dfaa;
+		font-size: 14px;
+		font-weight: 600;
 	}
 
 	.museum-cycle-mood-chart {

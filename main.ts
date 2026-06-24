@@ -704,11 +704,27 @@ export default class MuseumDeskPlugin extends Plugin {
 		const local = new Date(`${date}T00:00:00`).toLocaleDateString("zh-CN");
 		const rows = content.split("\n").filter((line) => line.includes(local));
 		const latest = rows[rows.length - 1] ?? "";
-		return latest.match(/[🙂😌😐🙁😔😣]/)?.[0] ?? "未记录";
+		const emoji = latest.match(/[🙂🙁😐😔😣]/)?.[0] ?? "";
+		return this.moodLabel(emoji);
 	}
 
-	moodValue(emoji: string): number {
-		return ({ "🙂": 5, "😌": 4, "😐": 3, "🙁": 2, "😔": 2, "😣": 1 } as Record<string, number>)[emoji] ?? 0;
+	moodLabel(emoji: string): string {
+		return ({ "🙂": "愉快", "🙁": "沮丧", "😐": "平静", "😔": "难过", "😣": "愤怒" } as Record<string, string>)[emoji] ?? "未记录";
+	}
+
+	moodValue(mood: string): number {
+		return ({
+			"🙂": 5,
+			"愉快": 5,
+			"😐": 4,
+			"平静": 4,
+			"🙁": 2,
+			"沮丧": 2,
+			"😔": 2,
+			"难过": 2,
+			"😣": 1,
+			"愤怒": 1
+		} as Record<string, number>)[mood] ?? 0;
 	}
 
 	addDays(date: string, days: number): string {
@@ -1549,7 +1565,8 @@ class MuseumDeskHealthView extends ItemView {
 		this.lineChart(sleep, days.map((day) => day.sleepHours), 8);
 		sleep.createEl("p", { cls: "museum-source", text: "横线为 8 小时目标" });
 		this.sectionTitle(exercise, "运动趋势");
-		this.barChart(exercise, days.map((day) => day.exerciseMinutes));
+		this.lineChart(exercise, days.map((day) => day.exerciseMinutes), 30);
+		exercise.createEl("p", { cls: "museum-source", text: "虚线为每日 30 分钟目标" });
 		exercise.createEl("button", { cls: "museum-primary-button", text: "添加运动" }).addEventListener("click", () => {
 			new ExerciseEntryModal(this.app, this.plugin, async () => this.render()).open();
 		});
