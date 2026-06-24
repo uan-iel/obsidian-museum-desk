@@ -1,0 +1,48 @@
+{
+  "accentColor": "#e8dabf",
+  "borderColor": "rgba(212, 193, 154, 0.18)",
+  "cardOpacity": 0.74,
+  "blurStrength": 18,
+  "textureStrength": 0.22,
+  "overlayStrength": 0.34,
+  "heroImage": "Museum Desk/Assets/hero-rain-paris.jpg",
+  "studyImage": "Museum Desk/Assets/study-rain-street.jpg",
+  "focusImage": "Museum Desk/Assets/focus-vatican-dusk.jpg",
+  "cardImages": {},
+  "heroTitle": "深度思考，刻意练习",
+  "studyTitle": "坚持记录，持续成长",
+  "focusTitle": "今日专注时长",
+  "writingGoal": 12000,
+  "writingCurrent": 0,
+  "autoOpenHome": true,
+  "installDate": "",
+  "focusSecondsByDate": {},
+  "habitNames": [
+    "早睡 23:30 前",
+    "每日运动",
+    "冥想 10 分钟",
+    "多喝水 8 杯",
+    "阅读 30 分钟"
+  ],
+  "habitLogs": {},
+  "checkinLogs": {
+    "study": [],
+    "work": [],
+    "reading": [],
+    "exercise": []
+  },
+  "productionLogs": {
+    "study": {},
+    "work": {}
+  },
+  "dailyWords": {},
+  "modules": {
+    "english": true,
+    "knowledge": true,
+    "capture": true,
+    "writing": true,
+    "tasks": true,
+    "mood": true,
+    "health": true
+  }
+}
