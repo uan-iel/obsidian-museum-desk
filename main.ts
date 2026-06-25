@@ -52,6 +52,17 @@ interface MuseumDeskSettings {
 	modules: Record<ModuleKey, boolean>;
 }
 
+interface MuseumPalette {
+	accent: string;
+	accentStrong: string;
+	accentSoft: string;
+	chart: string;
+	chartSoft: string;
+	border: string;
+	textAccentHover: string;
+	linkUnresolved: string;
+}
+
 interface TaskHit {
 	file: TFile;
 	line: number;
@@ -258,9 +269,17 @@ export default class MuseumDeskPlugin extends Plugin {
 
 	applySettings(): void {
 		const root = document.body;
+		const palette = this.buildPalette(this.settings.accentColor);
 		root.classList.add("museum-desk-enabled");
-		root.style.setProperty("--museum-accent", this.settings.accentColor);
-		root.style.setProperty("--museum-border", this.settings.borderColor);
+		root.style.setProperty("--museum-accent", palette.accent);
+		root.style.setProperty("--museum-accent-strong", palette.accentStrong);
+		root.style.setProperty("--museum-accent-soft", palette.accentSoft);
+		root.style.setProperty("--museum-chart", palette.chart);
+		root.style.setProperty("--museum-chart-soft", palette.chartSoft);
+		root.style.setProperty("--museum-border", palette.border);
+		root.style.setProperty("--text-accent-hover", palette.textAccentHover);
+		root.style.setProperty("--link-color-hover", palette.textAccentHover);
+		root.style.setProperty("--link-unresolved-color", palette.linkUnresolved);
 		root.style.setProperty("--museum-card-opacity", `${this.settings.cardOpacity}`);
 		root.style.setProperty("--museum-blur-strength", `${this.settings.blurStrength}px`);
 		root.style.setProperty("--museum-texture-strength", `${this.settings.textureStrength}`);
@@ -268,6 +287,95 @@ export default class MuseumDeskPlugin extends Plugin {
 		this.setImageVar("--museum-hero-image", this.settings.heroImage);
 		this.setImageVar("--museum-study-image", this.settings.studyImage);
 		this.setImageVar("--museum-focus-image", this.settings.focusImage);
+	}
+
+	buildPalette(color: string): MuseumPalette {
+		const base = this.normalizeHex(color || DEFAULT_SETTINGS.accentColor);
+		const { r, g, b } = this.hexToRgb(base);
+		const hsl = this.rgbToHsl(r, g, b);
+		const accent = this.hslToHex(hsl.h, Math.min(72, Math.max(32, hsl.s)), Math.max(68, Math.min(82, hsl.l)));
+		const accentStrong = this.hslToHex(hsl.h, Math.min(84, hsl.s + 10), Math.max(78, Math.min(88, hsl.l + 8)));
+		const chart = this.hslToHex((hsl.h + 6) % 360, Math.min(78, Math.max(36, hsl.s + 4)), Math.max(52, Math.min(66, hsl.l - 10)));
+		const linkUnresolved = this.hslToHex((hsl.h + 10) % 360, Math.max(26, hsl.s - 10), Math.max(58, Math.min(68, hsl.l - 6)));
+		return {
+			accent,
+			accentStrong,
+			accentSoft: this.rgbaString(this.hexToRgb(accent), 0.14),
+			chart,
+			chartSoft: this.rgbaString(this.hexToRgb(chart), 0.34),
+			border: this.rgbaString(this.hexToRgb(accent), 0.2),
+			textAccentHover: this.hslToHex(hsl.h, Math.min(88, hsl.s + 6), 92),
+			linkUnresolved
+		};
+	}
+
+	normalizeHex(color: string): string {
+		const hex = color.trim().replace(/^#/, "");
+		if (/^[0-9a-fA-F]{3}$/.test(hex)) {
+			return `#${hex.split("").map((char) => `${char}${char}`).join("")}`.toLowerCase();
+		}
+		if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+			return `#${hex}`.toLowerCase();
+		}
+		return DEFAULT_SETTINGS.accentColor;
+	}
+
+	hexToRgb(color: string): { r: number; g: number; b: number } {
+		const hex = this.normalizeHex(color).slice(1);
+		return {
+			r: Number.parseInt(hex.slice(0, 2), 16),
+			g: Number.parseInt(hex.slice(2, 4), 16),
+			b: Number.parseInt(hex.slice(4, 6), 16)
+		};
+	}
+
+	rgbaString(rgb: { r: number; g: number; b: number }, alpha: number): string {
+		return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+	}
+
+	rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
+		const red = r / 255;
+		const green = g / 255;
+		const blue = b / 255;
+		const max = Math.max(red, green, blue);
+		const min = Math.min(red, green, blue);
+		const l = (max + min) / 2;
+		if (max === min) return { h: 38, s: 28, l: l * 100 };
+		const delta = max - min;
+		const s = l > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+		let h = 0;
+		switch (max) {
+			case red:
+				h = (green - blue) / delta + (green < blue ? 6 : 0);
+				break;
+			case green:
+				h = (blue - red) / delta + 2;
+				break;
+			default:
+				h = (red - green) / delta + 4;
+		}
+		return { h: Math.round(h * 60), s: Math.round(s * 100), l: Math.round(l * 100) };
+	}
+
+	hslToHex(h: number, s: number, l: number): string {
+		const hue = ((h % 360) + 360) % 360;
+		const sat = Math.max(0, Math.min(100, s)) / 100;
+		const light = Math.max(0, Math.min(100, l)) / 100;
+		const chroma = (1 - Math.abs(2 * light - 1)) * sat;
+		const segment = hue / 60;
+		const x = chroma * (1 - Math.abs((segment % 2) - 1));
+		let red = 0;
+		let green = 0;
+		let blue = 0;
+		if (segment >= 0 && segment < 1) [red, green, blue] = [chroma, x, 0];
+		else if (segment < 2) [red, green, blue] = [x, chroma, 0];
+		else if (segment < 3) [red, green, blue] = [0, chroma, x];
+		else if (segment < 4) [red, green, blue] = [0, x, chroma];
+		else if (segment < 5) [red, green, blue] = [x, 0, chroma];
+		else [red, green, blue] = [chroma, 0, x];
+		const match = light - chroma / 2;
+		const toHex = (value: number) => Math.round((value + match) * 255).toString(16).padStart(2, "0");
+		return `#${toHex(red)}${toHex(green)}${toHex(blue)}`;
 	}
 
 	setImageVar(cssVarName: string, imagePath: string): void {
@@ -1934,6 +2042,16 @@ class HabitEditorModal extends Modal {
 
 class MuseumDeskSettingTab extends PluginSettingTab {
 	plugin: MuseumDeskPlugin;
+	private readonly themeSwatches = [
+		"#d4c19a",
+		"#c6a56b",
+		"#8fa67d",
+		"#7f9db7",
+		"#b48aa8",
+		"#c48372",
+		"#9d8e7a",
+		"#d0b15d"
+	];
 
 	constructor(app: App, plugin: MuseumDeskPlugin) {
 		super(app, plugin);
@@ -1955,11 +2073,43 @@ class MuseumDeskSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("强调色")
+			.setName("主题色板")
+			.setDesc("点击一个预设主题色，仪表盘、图表、边框和链接会自动协调跟随。")
+			.addExtraButton((button) => {
+				button.setIcon("rotate-ccw");
+				button.setTooltip("恢复默认主题色");
+				button.onClick(async () => {
+					this.plugin.settings.accentColor = DEFAULT_SETTINGS.accentColor;
+					await this.plugin.saveSettings();
+					this.display();
+				});
+			});
+
+		const swatches = containerEl.createDiv({ cls: "museum-theme-swatches" });
+		this.themeSwatches.forEach((color) => {
+			const button = swatches.createEl("button", {
+				cls: this.plugin.normalizeHex(this.plugin.settings.accentColor) === this.plugin.normalizeHex(color) ? "is-active" : "",
+				attr: {
+					type: "button",
+					"aria-label": `选择主题色 ${color}`
+				}
+			});
+			button.style.background = color;
+			button.addEventListener("click", async () => {
+				this.plugin.settings.accentColor = color;
+				await this.plugin.saveSettings();
+				this.display();
+			});
+		});
+
+		new Setting(containerEl)
+			.setName("自定义主题色")
+			.setDesc("如果色板里没有你想要的颜色，可以在这里精确调整。")
 			.addColorPicker((picker) =>
 				picker.setValue(this.plugin.settings.accentColor).onChange(async (value) => {
 					this.plugin.settings.accentColor = value;
 					await this.plugin.saveSettings();
+					this.display();
 				})
 			);
 
