@@ -590,6 +590,14 @@ export default class MuseumDeskPlugin extends Plugin {
 		await this.app.vault.modify(file, this.replaceSection(content, heading, text.trim()));
 	}
 
+	async saveMoodReason(date: string, text: string): Promise<void> {
+		const reason = text.trim();
+		await this.saveHealthSection(date, "情绪原因", reason);
+		if (!reason) return;
+		const local = new Date(`${date}T00:00:00`).toLocaleDateString("zh-CN");
+		await this.appendToNote("Museum Desk/Mood Log.md", `\n- ${local} 情绪原因：${reason}\n`);
+	}
+
 	async getPeriodRecords(): Promise<PeriodRecord[]> {
 		const records: PeriodRecord[] = [];
 		const files = this.app.vault.getMarkdownFiles().filter((file) => file.path.startsWith("Museum Desk/Health/"));
@@ -1597,15 +1605,15 @@ class MuseumDeskHealthView extends ItemView {
 		});
 
 		const mood = this.card(grid, "moodDetail");
-		this.sectionTitle(mood, "情绪记录");
-		mood.createEl("div", { cls: "museum-health-emoji", text: today.moodEmoji });
+		this.sectionTitle(mood, "情绪原因");
+		mood.createEl("p", { cls: "museum-source", text: "这里不再显示首页情绪状态；保存后会同时写入健康日记和 Mood Log。" });
 		const textarea = mood.createEl("textarea", {
 			cls: "museum-health-textarea",
 			attr: { placeholder: "今天这个情绪背后的原因..." }
 		});
 		textarea.value = today.moodReason;
 		mood.createEl("button", { cls: "museum-primary-button", text: "保存情绪原因" }).addEventListener("click", async () => {
-			await this.plugin.saveHealthSection(today.date, "情绪原因", textarea.value);
+			await this.plugin.saveMoodReason(today.date, textarea.value);
 			new Notice("情绪原因已保存");
 		});
 	}
