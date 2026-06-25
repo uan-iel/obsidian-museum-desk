@@ -8,11 +8,10 @@ fi
 
 VAULT_PATH="$1"
 PLUGIN_DIR="$VAULT_PATH/.obsidian/plugins/museum-desk"
-PAGES_DIR="$VAULT_PATH/Museum Desk/Pages"
 ASSETS_DIR="$VAULT_PATH/Museum Desk/Assets"
 DATA_DIR="$VAULT_PATH/Museum Desk/Data"
 
-mkdir -p "$PLUGIN_DIR" "$PAGES_DIR" "$ASSETS_DIR" "$DATA_DIR"
+mkdir -p "$PLUGIN_DIR" "$ASSETS_DIR" "$DATA_DIR"
 mkdir -p "$VAULT_PATH/学习记录/英语学习/单词本" "$VAULT_PATH/工作记录"
 
 cp manifest.json "$PLUGIN_DIR/manifest.json"
@@ -22,7 +21,6 @@ cp README.md "$PLUGIN_DIR/README.md"
 cp -R templates "$PLUGIN_DIR/templates"
 cp defaults/data.json "$PLUGIN_DIR/data.json"
 cp defaults/assets/* "$ASSETS_DIR/"
-cp templates/*.md "$PAGES_DIR/"
 
 if [ ! -f "$VAULT_PATH/学习记录/学习记录主页.md" ]; then
   printf '# 学习记录主页\n\n' > "$VAULT_PATH/学习记录/学习记录主页.md"

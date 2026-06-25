@@ -1055,7 +1055,7 @@ class MuseumDeskHomeView extends ItemView {
 				["file-pen", "随手记", "灵感 · 日记 · 闪念", "Museum Desk"],
 				["pen-tool", "工作记录", "家教 · 项目 · 输出", "工作记录/工作记录主页"],
 				["calendar-check", "任务管理", "清单 · 计划 · 待办", "学习记录/task 命令面板/未命名"],
-			["smile", "情绪记录", "心情 · 复盘 · 调节", "Museum Desk/Pages/60 Mood Room"],
+			["smile", "情绪记录", "心情 · 复盘 · 调节", "Museum Desk/Mood Log"],
 			["heart-pulse", "健康追踪", "运动 · 睡眠 · 饮食", ""]
 		];
 		for (const [icon, title, note, path] of items) {

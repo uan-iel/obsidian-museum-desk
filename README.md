@@ -92,9 +92,7 @@ The install script creates these notes when missing:
 - `Museum Desk/Inbox.md`
 - `Museum Desk/Mood Log.md`
 
-It also copies the dashboard page templates into:
-
-- `Museum Desk/Pages/`
+The `templates/` folder remains in the plugin package only as optional reference material. The real dashboards are plugin views, not Markdown pages, so the installer no longer copies template pages into your vault.
 
 ## Development
 

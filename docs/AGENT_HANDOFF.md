@@ -36,7 +36,7 @@ Important files:
 - `defaults/data.json`: default plugin settings copied by installer.
 - `defaults/assets/*.jpg`: default background images.
 - `scripts/install-to-vault.sh`: copies built plugin and defaults into a vault.
-- `templates/*.md`: legacy/starter page templates. Do not treat these as the main dashboard implementation.
+- `templates/*.md`: legacy/reference page templates. Do not treat these as the main dashboard implementation, and do not copy them into the user's vault unless explicitly requested.
 
 The real dashboards are Obsidian `ItemView` classes:
 
@@ -93,6 +93,7 @@ Critical navigation behavior:
 
 - English, knowledge, and capture should open folders for browsing, not code pages.
 - Health tracking must not replace the home dashboard. `activateHealthView()` should create a right-side split with `getLeaf("split", "vertical")` when the health view is not already open, and reveal the existing health view when it is.
+- Mood should open `Museum Desk/Mood Log.md` or a future real mood view. Do not point it back to `Museum Desk/Pages/60 Mood Room.md`; that was a legacy Markdown template and confused the user.
 
 ## Health Dashboard Behavior
 
