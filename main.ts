@@ -59,6 +59,23 @@ interface MuseumPalette {
 	chart: string;
 	chartSoft: string;
 	border: string;
+	borderSubtle: string;
+	borderStrong: string;
+	surfaceSoft: string;
+	surfaceStrong: string;
+	shell: string;
+	shellElevated: string;
+	shellRail: string;
+	shellCard: string;
+	panel: string;
+	panelStrong: string;
+	text: string;
+	muted: string;
+	faint: string;
+	heading: string;
+	number: string;
+	progressFrom: string;
+	progressTo: string;
 	textAccentHover: string;
 	linkUnresolved: string;
 }
@@ -277,9 +294,36 @@ export default class MuseumDeskPlugin extends Plugin {
 		root.style.setProperty("--museum-chart", palette.chart);
 		root.style.setProperty("--museum-chart-soft", palette.chartSoft);
 		root.style.setProperty("--museum-border", palette.border);
+		root.style.setProperty("--museum-border-subtle", palette.borderSubtle);
+		root.style.setProperty("--museum-border-strong", palette.borderStrong);
+		root.style.setProperty("--museum-surface-soft", palette.surfaceSoft);
+		root.style.setProperty("--museum-surface-strong", palette.surfaceStrong);
+		root.style.setProperty("--museum-shell", palette.shell);
+		root.style.setProperty("--museum-shell-elevated", palette.shellElevated);
+		root.style.setProperty("--museum-shell-rail", palette.shellRail);
+		root.style.setProperty("--museum-shell-card", palette.shellCard);
+		root.style.setProperty("--museum-panel", palette.panel);
+		root.style.setProperty("--museum-panel-strong", palette.panelStrong);
+		root.style.setProperty("--museum-text", palette.text);
+		root.style.setProperty("--museum-muted", palette.muted);
+		root.style.setProperty("--museum-faint", palette.faint);
+		root.style.setProperty("--museum-heading", palette.heading);
+		root.style.setProperty("--museum-number", palette.number);
+		root.style.setProperty("--museum-progress-from", palette.progressFrom);
+		root.style.setProperty("--museum-progress-to", palette.progressTo);
 		root.style.setProperty("--text-accent-hover", palette.textAccentHover);
 		root.style.setProperty("--link-color-hover", palette.textAccentHover);
 		root.style.setProperty("--link-unresolved-color", palette.linkUnresolved);
+		root.style.setProperty("--background-primary", palette.shell);
+		root.style.setProperty("--background-primary-alt", this.hslToHex(this.rgbToHsl(...Object.values(this.hexToRgb(palette.shell)) as [number, number, number]).h, 14, 7));
+		root.style.setProperty("--background-secondary", palette.shellElevated);
+		root.style.setProperty("--background-secondary-alt", this.hslToHex(this.rgbToHsl(...Object.values(this.hexToRgb(palette.shellElevated)) as [number, number, number]).h, 14, 12));
+		root.style.setProperty("--background-modifier-border", palette.border);
+		root.style.setProperty("--background-modifier-border-hover", palette.borderStrong);
+		root.style.setProperty("--nav-item-background-active", palette.surfaceStrong);
+		root.style.setProperty("--hr-color", palette.borderSubtle);
+		root.style.setProperty("--blockquote-border-color", palette.borderStrong);
+		root.style.setProperty("--code-normal", palette.heading);
 		root.style.setProperty("--museum-card-opacity", `${this.settings.cardOpacity}`);
 		root.style.setProperty("--museum-blur-strength", `${this.settings.blurStrength}px`);
 		root.style.setProperty("--museum-texture-strength", `${this.settings.textureStrength}`);
@@ -297,6 +341,15 @@ export default class MuseumDeskPlugin extends Plugin {
 		const accentStrong = this.hslToHex(hsl.h, Math.min(84, hsl.s + 10), Math.max(78, Math.min(88, hsl.l + 8)));
 		const chart = this.hslToHex((hsl.h + 6) % 360, Math.min(78, Math.max(36, hsl.s + 4)), Math.max(52, Math.min(66, hsl.l - 10)));
 		const linkUnresolved = this.hslToHex((hsl.h + 10) % 360, Math.max(26, hsl.s - 10), Math.max(58, Math.min(68, hsl.l - 6)));
+		const shell = this.hslToHex(hsl.h, 18, 8);
+		const shellElevated = this.hslToHex(hsl.h, 16, 10);
+		const shellRail = this.hslToHex(hsl.h, 14, 9);
+		const shellCard = this.rgbaString(this.hexToRgb(this.hslToHex(hsl.h, 16, 13)), 0.9);
+		const text = this.hslToHex(hsl.h, 26, 90);
+		const muted = this.hslToHex(hsl.h, 18, 73);
+		const faint = this.hslToHex(hsl.h, 12, 56);
+		const heading = this.hslToHex(hsl.h, Math.min(76, hsl.s + 6), 82);
+		const number = this.hslToHex(hsl.h, Math.min(82, hsl.s + 8), 78);
 		return {
 			accent,
 			accentStrong,
@@ -304,6 +357,23 @@ export default class MuseumDeskPlugin extends Plugin {
 			chart,
 			chartSoft: this.rgbaString(this.hexToRgb(chart), 0.34),
 			border: this.rgbaString(this.hexToRgb(accent), 0.2),
+			borderSubtle: this.rgbaString(this.hexToRgb(accent), 0.09),
+			borderStrong: this.rgbaString(this.hexToRgb(accentStrong), 0.34),
+			surfaceSoft: this.rgbaString(this.hexToRgb(accent), 0.09),
+			surfaceStrong: this.rgbaString(this.hexToRgb(accent), 0.16),
+			shell,
+			shellElevated,
+			shellRail,
+			shellCard,
+			panel: this.rgbaString(this.hexToRgb(shell), this.settings.cardOpacity),
+			panelStrong: this.rgbaString(this.hexToRgb(shellElevated), 0.92),
+			text,
+			muted,
+			faint,
+			heading,
+			number,
+			progressFrom: this.hslToHex(hsl.h, Math.min(78, hsl.s + 6), 88),
+			progressTo: this.hslToHex((hsl.h + 8) % 360, Math.min(74, hsl.s + 2), 66),
 			textAccentHover: this.hslToHex(hsl.h, Math.min(88, hsl.s + 6), 92),
 			linkUnresolved
 		};

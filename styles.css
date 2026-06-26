@@ -21,6 +21,14 @@ body.museum-desk-enabled {
 	--museum-text: #f3ead7;
 	--museum-muted: #c3b79f;
 	--museum-faint: #8f836f;
+	--museum-heading: #f5dfaa;
+	--museum-number: #f7e4b7;
+	--museum-progress-from: #f5ecd4;
+	--museum-progress-to: #d2b070;
+	--museum-surface-soft: rgba(212, 193, 154, 0.09);
+	--museum-surface-strong: rgba(212, 193, 154, 0.16);
+	--museum-border-subtle: rgba(212, 193, 154, 0.09);
+	--museum-border-strong: rgba(239, 211, 154, 0.34);
 	--museum-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
 	--museum-radius-xl: 26px;
 	--museum-radius-lg: 20px;
@@ -104,9 +112,9 @@ body.museum-desk-enabled .markdown-preview-view {
 
 body.museum-desk-enabled .workspace-split.mod-root {
 	background:
-		linear-gradient(180deg, rgba(22, 20, 17, 0.98), rgba(15, 14, 12, 0.98)),
-		radial-gradient(circle at top left, rgba(130, 98, 56, 0.08), transparent 24%),
-		radial-gradient(circle at bottom right, rgba(80, 105, 86, 0.06), transparent 26%);
+		linear-gradient(180deg, color-mix(in srgb, var(--museum-shell-elevated) 92%, black), color-mix(in srgb, var(--museum-shell) 96%, black)),
+		radial-gradient(circle at top left, var(--museum-accent-soft), transparent 24%),
+		radial-gradient(circle at bottom right, var(--museum-chart-soft), transparent 26%);
 }
 
 body.museum-desk-enabled .workspace-ribbon,
@@ -114,8 +122,8 @@ body.museum-desk-enabled .mod-left-split,
 body.museum-desk-enabled .mod-right-split,
 body.museum-desk-enabled .workspace-sidedock-vault-profile,
 body.museum-desk-enabled .workspace-sidedock-vault-profile::before {
-	background: linear-gradient(180deg, rgba(19, 18, 16, 0.98), rgba(15, 14, 12, 0.98));
-	border-color: rgba(212, 193, 154, 0.08);
+	background: linear-gradient(180deg, color-mix(in srgb, var(--museum-shell-rail) 92%, black), color-mix(in srgb, var(--museum-shell) 98%, black));
+	border-color: var(--museum-border-subtle);
 }
 
 body.museum-desk-enabled .workspace-ribbon.mod-left::before,
@@ -160,7 +168,7 @@ body.museum-desk-enabled .workspace-ribbon .workspace-ribbon-collapse-btn:hover,
 body.museum-desk-enabled .clickable-icon:hover,
 body.museum-desk-enabled .nav-action-button:hover,
 body.museum-desk-enabled .workspace-tab-header.is-active {
-	background: rgba(212, 193, 154, 0.12);
+	background: var(--museum-surface-strong);
 	color: var(--museum-text);
 }
 
@@ -170,8 +178,8 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="markdown"] .view-hea
 body.museum-desk-enabled .workspace-leaf-content[data-type="markdown"] .view-header-nav-buttons,
 body.museum-desk-enabled .workspace-tab-header-inner,
 body.museum-desk-enabled .mod-top .workspace-tab-header-container {
-	background: linear-gradient(180deg, rgba(20, 18, 15, 0.96), rgba(17, 15, 13, 0.94));
-	border-color: rgba(212, 193, 154, 0.08);
+	background: linear-gradient(180deg, color-mix(in srgb, var(--museum-shell-elevated) 94%, black), color-mix(in srgb, var(--museum-shell) 96%, black));
+	border-color: var(--museum-border-subtle);
 }
 
 body.museum-desk-enabled .workspace-tab-header {
@@ -182,7 +190,7 @@ body.museum-desk-enabled .workspace-tab-header {
 }
 
 body.museum-desk-enabled .workspace-tab-header.is-active {
-	border-color: rgba(212, 193, 154, 0.16);
+	border-color: var(--museum-border);
 	box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
 }
 
@@ -202,7 +210,7 @@ body.museum-desk-enabled .tree-item-self {
 body.museum-desk-enabled .tree-item-self.is-clickable:hover,
 body.museum-desk-enabled .tree-item-self.nav-file-title.is-active,
 body.museum-desk-enabled .tree-item-self.nav-folder-title.is-active {
-	background: rgba(212, 193, 154, 0.09);
+	background: var(--museum-surface-soft);
 }
 
 body.museum-desk-enabled .workspace-leaf-content[data-type="markdown"] .view-content,
@@ -931,7 +939,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		margin: 12px 0 6px;
 		font-size: 23px;
 		line-height: 1.15;
-		color: #f5dfaa;
+		color: var(--museum-heading);
 		font-weight: 700;
 	letter-spacing: 0;
 }
@@ -957,7 +965,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		margin-top: 6px;
 		font-size: 32px;
 		line-height: 1;
-		color: #f7e4b7;
+		color: var(--museum-number);
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -978,7 +986,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 	.museum-usage-part strong {
 		font-size: 31px;
 		line-height: 1;
-		color: #f7dca1;
+		color: var(--museum-number);
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		letter-spacing: 0.08em;
@@ -1005,8 +1013,8 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 }
 
 .museum-segments button.is-active {
-	color: #f7e4b7;
-	border-color: rgba(239, 211, 154, 0.78);
+	color: var(--museum-number);
+	border-color: var(--museum-border-strong);
 }
 
 .museum-live-card blockquote {
@@ -1022,14 +1030,14 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 .museum-countdown {
 	margin-top: 14px;
 	font-size: 38px;
-	color: #f7dca1;
+	color: var(--museum-number);
 	font-variant-numeric: tabular-nums;
 	word-spacing: 16px;
 }
 
 .museum-streak {
 	margin-top: 12px;
-	color: #f6dca4;
+	color: var(--museum-heading);
 }
 
 .museum-home-progress {
@@ -1045,13 +1053,13 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 	display: block;
 	height: 100%;
 	border-radius: inherit;
-	background: linear-gradient(90deg, #ebcd8e, #d2b070);
+	background: linear-gradient(90deg, var(--museum-progress-from), var(--museum-progress-to));
 }
 
 	.museum-focus-time {
 		margin: 22px 0 18px;
 		font-size: 34px;
-		color: #f6dfaa;
+		color: var(--museum-number);
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -1059,7 +1067,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		margin-top: 8px;
 		font-size: 32px;
 		line-height: 1;
-		color: #f7e4b7;
+		color: var(--museum-number);
 		font-variant-numeric: tabular-nums;
 		letter-spacing: 0.04em;
 	}
@@ -1102,7 +1110,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 
 	.museum-word-score {
 		font-size: 22px;
-		color: #f6dfaa;
+		color: var(--museum-number);
 		text-align: center;
 	}
 
@@ -1427,7 +1435,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 	.museum-health-hero h1 {
 		margin-top: 42px;
 		font-size: 24px;
-		color: #f5dfaa;
+		color: var(--museum-heading);
 	}
 
 	.museum-health-hero button,
@@ -1482,7 +1490,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 	.museum-health-metric strong {
 		display: block;
 		margin: 6px 0;
-		color: #f6dfaa;
+		color: var(--museum-number);
 		font-size: 24px;
 		font-variant-numeric: tabular-nums;
 	}
@@ -1541,7 +1549,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		width: 10px;
 		height: 26px;
 		border-radius: 999px;
-		background: #f7e4b7;
+		background: var(--museum-number);
 		box-shadow: 0 0 16px rgba(247, 228, 183, 0.36);
 		transform: translateX(-50%);
 	}
@@ -1604,7 +1612,7 @@ body.museum-desk-enabled .workspace-leaf-content[data-type="museum-desk-home-vie
 		border-radius: 999px;
 		background: rgba(212, 193, 154, 0.09);
 		border: 1px solid rgba(212, 193, 154, 0.18);
-		color: #f6dfaa;
+		color: var(--museum-number);
 		font-size: 14px;
 		font-weight: 600;
 	}

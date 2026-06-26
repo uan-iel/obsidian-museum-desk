@@ -2,7 +2,7 @@
 
 Museum Desk is an Obsidian plugin/theme hybrid that turns the app into a dark museum-style command desk for study, writing, notes, tasks, mood tracking, and health habits.
 
-Version: `1.0.5`
+Version: `1.0.6`
 
 ## What You Get
 
